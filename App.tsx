@@ -1,14 +1,17 @@
-import React from 'react'
-import { View, Text } from 'react-native'
+// App.tsx
+import './global.css';  
+import { NavigationContainer } from '@react-navigation/native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import AppNavigator from './navigation/AppNavigator';
 
 export default function App() {
   return (
-    <View>
-      <Text className='bg-primary-fixed'>Soy un texto con color cafe</Text>
-    </View>
-  )
-}
-
-const styles = {
-  container: { flex: 1, backgroundColor: '#fff', justifyContent: 'center' },
+    <SafeAreaProvider>
+      <StatusBar style="dark" backgroundColor="#fcf9f8" />
+      <NavigationContainer>
+        <AppNavigator />
+      </NavigationContainer>
+    </SafeAreaProvider>
+  );
 }
