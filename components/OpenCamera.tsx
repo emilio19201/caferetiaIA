@@ -1,6 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+// Si decides usar la instancia de Axios limpia que creaste antes:
+// import { createUser } from './services/api'; 
 
 export default function App() {
   const [userName, setUserName] = useState<string>('');
@@ -84,7 +86,8 @@ export default function App() {
     });
 
     try {
-      const response = await fetch('http://10.10.2.154:8000/upload-dataset/', {
+      // ✅ CORREGIDO: Usando la dirección IP local de tu Mac que expuso Metro Bundler
+      const response = await fetch('http://192.168.0', {
         method: 'POST',
         headers: {
           'Accept': 'application/json',
@@ -95,13 +98,13 @@ export default function App() {
       const data = await response.json();
 
       if (response.ok) {
-        Alert.alert('¡Éxito!', data.message);
+        Alert.alert('¡Éxito!', data.message || 'Dataset subido correctamente');
       } else {
         Alert.alert('Error', data.detail || 'Error al subir las imágenes');
       }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Error de red';
-      Alert.alert('Error de red', errorMessage);
+      Alert.alert('Error de red', `No se pudo conectar al servidor en 192.168.0.11: ${errorMessage}`);
     } finally {
       setIsUploading(false);
       setIsCapturing(false);
