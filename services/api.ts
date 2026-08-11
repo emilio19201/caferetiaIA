@@ -2,8 +2,8 @@
 import axios from 'axios';
 import Constants from 'expo-constants';
 
-// Obtener la IP del backend (cambiar por la IP de tu computadora)
-const IP = '192.168.0.11'; // Cambia esto por tu IP local
+
+const IP = '192.168.0.11'; 
 const PORT = '8000';
 
 // Crear instancia de axios

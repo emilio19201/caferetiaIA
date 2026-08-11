@@ -1,4 +1,4 @@
-from fastapi import FastAPI, File, UploadFile, Depends, HTTPException, status
+from fastapi import FastAPI, File, UploadFile, Depends, HTTPException, status, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -13,8 +13,10 @@ from . import models, schemas, crud
 # Crear tablas
 models.Base.metadata.create_all(bind=engine)
 
-# Crear carpeta de uploads
+# Crear carpetas de almacenamiento masivo y uploads individuales
+DATASET_DIR = "uploads/faces_dataset"
 os.makedirs("uploads/faces", exist_ok=True)
+os.makedirs(DATASET_DIR, exist_ok=True)
 
 app = FastAPI(title="Cafetería API", version="1.0.0")
 
@@ -30,20 +32,49 @@ app.add_middleware(
 # Servir archivos estáticos
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
+
+# ============ ENDPOINT DATASET (DEEPFACE) ============
+@app.post("/upload-dataset/")
+async def upload_dataset(
+    user_name: str = Form(...), 
+    files: List[UploadFile] = File(...)
+):
+    clean_user_name = user_name.strip().replace(" ", "_")
+    if not clean_user_name:
+        raise HTTPException(status_code=400, detail="Nombre de usuario inválido.")
+    
+    # Crear subcarpeta estructurada para el modelo de DeepFace
+    user_folder = os.path.join(DATASET_DIR, clean_user_name)
+    os.makedirs(user_folder, exist_ok=True)
+    
+    saved_count = 0
+    try:
+        for file in files:
+            file_path = os.path.join(user_folder, file.filename)
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(file.file, buffer)
+            saved_count += 1
+            
+        return {
+            "status": "success",
+            "message": f"Dataset creado. {saved_count} imágenes guardadas para {clean_user_name}."
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error al guardar dataset: {str(e)}")
+
+
 # ============ USUARIOS ============
 @app.post("/api/users", response_model=schemas.UsuarioResponse)
 def create_user(
-    nombre: str,
-    correo: str,
-    rol: str = "cliente",
+    nombre: str = Form(...),
+    correo: str = Form(...),
+    rol: str = Form("cliente"),
     imagen: UploadFile = File(None),
     db: Session = Depends(get_db)
 ):
-    # Verificar si el correo ya existe
     if crud.get_usuario_by_correo(db, correo):
         raise HTTPException(status_code=400, detail="El correo ya está registrado")
     
-    # Guardar imagen
     imagen_path = None
     if imagen:
         ext = imagen.filename.split(".")[-1]
@@ -71,20 +102,11 @@ def get_user(user_id: int, db: Session = Depends(get_db)):
 def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
     user = crud.get_usuario_by_correo(db, login_data.correo)
     if not user:
-        return schemas.LoginResponse(
-            success=False,
-            message="Usuario no encontrado",
-            usuario=None
-        )
+        return schemas.LoginResponse(success=False, message="Usuario no encontrado", usuario=None)
     
-    # Aquí iría la lógica de DeepFace
-    # Por ahora, login exitoso si el correo existe
-    
-    return schemas.LoginResponse(
-        success=True,
-        message="Login exitoso",
-        usuario=user
-    )
+    # Próximo paso: Agregar la verificación de rostro con DeepFace aquí
+    return schemas.LoginResponse(success=True, message="Login exitoso", usuario=user)
+
 
 # ============ CATEGORIAS ============
 @app.post("/api/categories", response_model=schemas.CategoriaResponse)
@@ -108,19 +130,19 @@ def delete_category(category_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Categoría no encontrada o tiene productos")
     return {"message": "Categoría eliminada"}
 
+
 # ============ PRODUCTOS ============
 @app.post("/api/products", response_model=schemas.ProductoResponse)
 def create_product(
-    nombre: str,
-    descripcion: str = None,
-    precio: float = 0.0,
-    stock: int = 0,
-    categoria_id: int = 1,
-    activo: bool = True,
+    nombre: str = Form(...),
+    descripcion: str = Form(None),
+    precio: float = Form(0.0),
+    stock: int = Form(0),
+    categoria_id: int = Form(1),
+    activo: bool = Form(True),
     imagen: UploadFile = File(None),
     db: Session = Depends(get_db)
 ):
-    # Guardar imagen
     imagen_path = None
     if imagen:
         ext = imagen.filename.split(".")[-1]
@@ -149,18 +171,6 @@ def get_products(skip: int = 0, limit: int = 100, activo: bool = None, db: Sessi
 def get_products_by_category(category_id: int, db: Session = Depends(get_db)):
     return crud.get_productos_by_categoria(db, category_id)
 
-@app.put("/api/products/{product_id}", response_model=schemas.ProductoResponse)
-def update_product(product_id: int, producto: schemas.ProductoUpdate, db: Session = Depends(get_db)):
-    db_producto = crud.update_producto(db, product_id, producto)
-    if not db_producto:
-        raise HTTPException(status_code=404, detail="Producto no encontrado")
-    return db_producto
-
-@app.delete("/api/products/{product_id}")
-def delete_product(product_id: int, fisico: bool = False, db: Session = Depends(get_db)):
-    if not crud.delete_producto(db, product_id, fisico):
-        raise HTTPException(status_code=404, detail="Producto no encontrado")
-    return {"message": "Producto eliminado"}
 
 # ============ ORDENES ============
 @app.post("/api/orders", response_model=schemas.OrdenResponse)
@@ -171,28 +181,12 @@ def create_order(orden: schemas.OrdenCreate, db: Session = Depends(get_db)):
 def get_orders(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     return crud.get_ordenes(db, skip, limit)
 
-@app.get("/api/orders/{order_id}", response_model=schemas.OrdenResponse)
-def get_order(order_id: int, db: Session = Depends(get_db)):
-    orden = crud.get_orden(db, order_id)
-    if not orden:
-        raise HTTPException(status_code=404, detail="Orden no encontrada")
-    return orden
-
-@app.get("/api/users/{user_id}/orders", response_model=List[schemas.OrdenResponse])
-def get_user_orders(user_id: int, db: Session = Depends(get_db)):
-    return crud.get_ordenes_by_usuario(db, user_id)
-
-@app.put("/api/orders/{order_id}")
-def update_order_status(order_id: int, estado: str, db: Session = Depends(get_db)):
-    orden = crud.update_orden_estado(db, order_id, estado)
-    if not orden:
-        raise HTTPException(status_code=404, detail="Orden no encontrada")
-    return {"message": f"Orden actualizada a {estado}"}
 
 # ============ HEALTH CHECK ============
 @app.get("/")
 def health_check():
     return {"status": "online", "message": "Cafetería API funcionando"}
+
 
 if __name__ == "__main__":
     import uvicorn

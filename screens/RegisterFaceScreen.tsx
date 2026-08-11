@@ -4,7 +4,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 // Si decides usar la instancia de Axios limpia que creaste antes:
 // import { createUser } from './services/api'; 
 
-export default function App() {
+export default function RegisterFaceScreen() {
   const [userName, setUserName] = useState<string>('');
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
   const [statusText, setStatusText] = useState<string>('');
@@ -72,7 +72,7 @@ export default function App() {
     }
   };
 
-  const uploadToServer = async (uris: string[]) => {
+   const uploadToServer = async (uris: string[]) => {
     setIsUploading(true);
     const formData = new FormData();
     formData.append('user_name', userName);
@@ -86,8 +86,9 @@ export default function App() {
     });
 
     try {
-      // ✅ CORREGIDO: Usando la dirección IP local de tu Mac que expuso Metro Bundler
-      const response = await fetch('http://192.168.0', {
+      
+
+      const response = await fetch('http://192.168.0.11:8000/upload-dataset/', {
         method: 'POST',
         headers: {
           'Accept': 'application/json',
@@ -104,13 +105,14 @@ export default function App() {
       }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Error de red';
-      Alert.alert('Error de red', `No se pudo conectar al servidor en 192.168.0.11: ${errorMessage}`);
+      Alert.alert('Error de red', `No se pudo conectar al servidor: ${errorMessage}`);
     } finally {
       setIsUploading(false);
       setIsCapturing(false);
       setStatusText('');
     }
   };
+
 
   return (
     <View style={styles.container}>

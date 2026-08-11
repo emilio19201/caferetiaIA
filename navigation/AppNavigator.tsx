@@ -7,12 +7,14 @@ import DashboardScreen from '../screens/DashboardScreen';
 import ProductsScreen from '../screens/ProductsScreen';
 import UsersScreen from '../screens/UsersScreen';
 import NewProductScreen from '../screens/NewProductScreen';
+import RegisterFaceScreen from '../screens/RegisterFaceScreen'; 
 
 type RootTabParamList = {
   Dashboard: undefined;
   Products: undefined;
   Users: undefined;
   NewProduct: undefined;
+  RegisterFace: undefined; 
 };
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
@@ -85,6 +87,15 @@ export default function AppNavigator() {
         options={{
           tabBarIcon: ({ color, size, focused }) => (
             <TabIcon icon="add-circle" color={color} size={size} focused={focused} label="Nuevo" />
+          ),
+        }}
+      />
+      <Tab.Screen 
+        name="RegisterFace" 
+        component={RegisterFaceScreen}
+        options={{
+          tabBarIcon: ({ color, size, focused }) => (
+            <TabIcon icon="camera" color={color} size={size} focused={focused} label="IA Rostros" />
           ),
         }}
       />
